@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#14532d">
+    <title>EcoDesa Explorer - Media Ajar Kewirausahaan SMK</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        desa: {
+                            light: '#f4fbf7',
+                            green: '#16a34a',
+                            dark: '#14532d',
+                            earth: '#c2410c',
+                            sun: '#eab308',
+                            accent: '#22c55e'
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'pulse-slow': 'pulse 3s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(15px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Scrollbar kustom estetis pedesaan */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f0fdf4; }
+        ::-webkit-scrollbar-thumb { background: #16a34a; border-radius: 4px; }
+        
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(22, 163, 74, 0.15);
+        }
+        
+        /* Navigasi aktif */
+        .page-section { display: none; }
+        .page-section.active { display: block; animation: fadeIn 0.4s ease-in-out; }
+        
+        #map { height: 380px; border-radius: 1rem; z-index: 10; }
+        
+        .nav-item.active {
+            color: #14532d;
+            border-bottom: 3px solid #16a34a;
+            font-weight: bold;
+        }
+
+        /* Animasi sirkuit surya */
+        .electricity-flow {
+            stroke-dasharray: 8;
+            animation: flow 2s linear infinite;
+        }
+        @keyframes flow {
+            to { stroke-dashoffset: -16; }
+        }
+
+        /* Animasi udara panas kubah dryer */
+        .heat-flow {
+            stroke-dasharray: 6;
+            animation: heat 3s linear infinite;
+        }
+        @keyframes heat {
+            to { stroke-dashoffset: 12; }
+        }
+
+        /* Carousel scroll snap */
+        .carousel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 1rem; padding-bottom: 1rem; }
+        .carousel-item { scroll-snap-align: center; flex: 0 0 85%; border-radius: 1rem; overflow: hidden; position: relative; max-width: 320px; }
+        .carousel-item img { width: 100%; height: 180px; object-fit: cover; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-desa-light via-white to-green-50 text-gray-800 min-h-screen pb-20 md:pb-6">
+
+    <!-- Mobile Top Header -->
+    <header class="bg-gradient-to-r from-desa-dark to-desa-green text-white p-4 sticky top-0 z-50 shadow-md">
+        <div class="container mx-auto flex justify-between items-center max-w-4xl">
+            <h1 class="text-lg md:text-xl font-bold flex items-center gap-2">
+                <i class="fa-solid fa-leaf text-desa-sun animate-pulse-slow"></i> EcoDesa Explorer
+            </h1>
+            <div class="flex items-center gap-2">
+                <span class="text-xs bg-desa-earth text-white font-bold px-2.5 py-1 rounded-full uppercase tracking-wider shadow">SMK KIK</span>
+                <button id="installAppBtn" class="hidden text-xs bg-white text-desa-dark px-3 py-1 rounded-full font-bold shadow hover:bg-gray-100 transition">
+                    <i class="fa-solid fa-download"></i> Install PWA
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Desktop Navigation -->
+    <nav class="hidden md:block bg-white shadow-sm sticky top-[60px] z-40 border-b border-gray-100">
+        <div class="container mx-auto max-w-4xl flex justify-around p-1">
+            <button onclick="nav('home')" class="nav-btn nav-item active p-3 hover:text-desa-green transition flex items-center gap-1"><i class="fa-solid fa-house"></i> Beranda</button>
+            <button onclick="nav('map-sec')" class="nav-btn p-3 hover:text-desa-green transition flex items-center gap-1"><i class="fa-solid fa-map-location-dot"></i> Peta Wilayah</button>
+            <button onclick="nav('learn-sec')" class="nav-btn p-3 hover:text-desa-green transition flex items-center gap-1"><i class="fa-solid fa-laptop-code"></i> Modul Inovasi</button>
+            <button onclick="nav('umkm-sec')" class="nav-btn p-3 hover:text-desa-green transition flex items-center gap-1"><i class="fa-solid fa-basket-shopping"></i> UMKM Mandiri</button>
+            <button onclick="nav('calc-sec')" class="nav-btn p-3 hover:text-desa-green transition flex items-center gap-1"><i class="fa-solid fa-chart-line"></i> Kalkulator Wirausaha</button>
+        </div>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="container mx-auto max-w-4xl p-4 mt-2">
+        
+        <!-- SECTION: BERANDA -->
+        <section id="home" class="page-section active">
+            <!-- Jumbotron Banner -->
+            <div class="relative rounded-2xl overflow-hidden shadow-xl mb-6 animate-slide-up">
+                <img src="https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=1200&q=80" alt="Sawah Indonesia" class="w-full h-56 md:h-80 object-cover" onerror="handleImageError(this, 'sawah')">
+                <div class="absolute inset-0 bg-gradient-to-t from-desa-dark/95 via-desa-dark/40 to-transparent flex flex-col justify-end p-5 md:p-8 text-white">
+                    <span class="bg-desa-sun text-desa-dark text-xs font-bold px-2.5 py-1 rounded-full w-max mb-2 shadow-sm">Kreativitas & Inovasi Kewirausahaan</span>
+                    <h2 class="text-2xl md:text-4xl font-extrabold mb-1 tracking-tight">Eksplorasi EcoDesa Mandiri</h2>
+                    <p class="text-xs md:text-sm text-green-100 opacity-90 max-w-2xl leading-relaxed">Platform belajar interaktif merancang usaha ramah lingkungan berbasis kearifan lokal, potensi desa riil, dan teknologi energi terbarukan.</p>
+                </div>
+            </div>
+
+            <!-- Virtual Tour / Galeri Kreatif -->
+            <h3 class="text-lg font-bold text-desa-dark mb-3 flex items-center gap-2"><i class="fa-solid fa-images text-desa-green"></i> Galeri Potensi Alam Nusantara</h3>
+            <div class="carousel mb-6">
+                <div class="carousel-item shadow-md border border-gray-100">
+                    <img src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=400&q=60" alt="Petani Sawah Indonesia" onerror="handleImageError(this, 'petani')">
+                    <div class="absolute bottom-0 w-full bg-gradient-to-t from-black/80 to-transparent text-white p-2 text-center text-xs font-semibold">Potensi Agrikultur & Sawah Nusantara</div>
+                </div>
+                <div class="carousel-item shadow-md border border-gray-100">
+                    <img src="https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?auto=format&fit=crop&w=400&q=60" alt="Wirausaha Pengrajin" onerror="handleImageError(this, 'wirausaha')">
+                    <div class="absolute bottom-0 w-full bg-gradient-to-t from-black/80 to-transparent text-white p-2 text-center text-xs font-semibold">Sentra UMKM & Wirausaha Kreatif</div>
+                </div>
+                <div class="carousel-item shadow-md border border-gray-100">
+                    <img src="https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=400&q=60" alt="Wisata Pedesaan" onerror="handleImageError(this, 'wisata')">
+                    <div class="absolute bottom-0 w-full bg-gradient-to-t from-black/80 to-transparent text-white p-2 text-center text-xs font-semibold">Kawasan Wisata Desa Berkelanjutan</div>
+                </div>
+            </div>
+
+            <!-- Dashboard Grid Utama -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                <button onclick="nav('map-sec')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:border-desa-green hover:shadow-md transition text-center group">
+                    <div class="bg-emerald-50 w-12 h-12 mx-auto rounded-full flex items-center justify-center text-desa-green group-hover:scale-110 transition text-lg mb-2"><i class="fa-solid fa-map-marked-alt"></i></div>
+                    <span class="font-bold text-xs md:text-sm text-gray-700 block">Peta Potensi Desa</span>
+                </button>
+                <button onclick="nav('learn-sec')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:border-blue-500 hover:shadow-md transition text-center group">
+                    <div class="bg-blue-50 w-12 h-12 mx-auto rounded-full flex items-center justify-center text-blue-600 group-hover:scale-110 transition text-lg mb-2"><i class="fa-solid fa-microchip"></i></div>
+                    <span class="font-bold text-xs md:text-sm text-gray-700 block">Inovasi Teknologi</span>
+                </button>
+                <button onclick="nav('umkm-sec')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:border-orange-500 hover:shadow-md transition text-center group">
+                    <div class="bg-orange-50 w-12 h-12 mx-auto rounded-full flex items-center justify-center text-desa-earth group-hover:scale-110 transition text-lg mb-2"><i class="fa-solid fa-store"></i></div>
+                    <span class="font-bold text-xs md:text-sm text-gray-700 block">Katalog UMKM</span>
+                </button>
+                <button onclick="nav('calc-sec')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:border-purple-500 hover:shadow-md transition text-center group">
+                    <div class="bg-purple-50 w-12 h-12 mx-auto rounded-full flex items-center justify-center text-purple-600 group-hover:scale-110 transition text-lg mb-2"><i class="fa-solid fa-chart-line"></i></div>
+                    <span class="font-bold text-xs md:text-sm text-gray-700 block">Kalkulator Wirausaha</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SECTION: PETA WILAYAH & INPUT MANDIRI -->
+        <section id="map-sec" class="page-section">
+            <h2 class="text-xl md:text-2xl font-bold text-desa-dark mb-1"><i class="fa-solid fa-map-location-dot text-desa-green"></i> Peta Desa & Analisis Potensi Riil</h2>
+            <p class="text-xs md:text-sm text-gray-500 mb-4">Pilih dan masukkan data administratif desa Anda untuk memetakan koordinat geografis secara otomatis serta menganalisis potensi keunggulan lokal.</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <!-- Formulir Data Administratif -->
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-green-100 col-span-1">
+                    <h3 class="font-bold text-sm text-desa-dark mb-3 pb-2 border-b"><i class="fa-solid fa-city"></i> Identitas Geografis</h3>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Provinsi</label>
+                            <select id="inputProvinsi" onchange="updateKabupatenDropdown()" class="w-full p-2 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none">
+                                <option value="">Pilih Provinsi</option>
+                                <!-- Opsi Provinsi akan dimuat otomatis oleh JavaScript -->
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Kabupaten/Kota</label>
+                            <select id="inputKabupaten" class="w-full p-2 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none">
+                                <option value="">Pilih Kabupaten</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Kecamatan</label>
+                            <input type="text" id="inputKecamatan" placeholder="Contoh: Borobudur" class="w-full p-2 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Desa</label>
+                            <input type="text" id="inputDesa" placeholder="Contoh: Wanurejo" class="w-full p-2 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none">
+                        </div>
+                        <button id="btnAnalyze" onclick="analyzeLocalPotential()" class="w-full bg-desa-green hover:bg-desa-dark text-white font-bold py-2 rounded text-xs transition shadow-sm">
+                            <i class="fa-solid fa-magnifying-glass-chart"></i> Muat & Analisis Potensi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Leaflet Map Container -->
+                <div class="bg-white p-2 rounded-2xl shadow-lg border border-gray-100 col-span-1 md:col-span-2">
+                    <div id="map"></div>
+                </div>
+            </div>
+
+            <!-- Analisis Keunggulan Potensi Lokal -->
+            <div id="potentialResult" class="hidden bg-gradient-to-r from-emerald-50 to-green-100 p-5 rounded-2xl border border-green-200 mb-6 animate-slide-up">
+                <h3 class="font-bold text-desa-dark mb-2 flex items-center gap-2"><i class="fa-solid fa-chart-line text-desa-green"></i> Profil Keunggulan Komparatif Desa (<span id="profileDesaName">Desa</span>)</h3>
+                <p id="profileDesaDesc" class="text-xs md:text-sm text-gray-700 mb-4 leading-relaxed"></p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div class="bg-white p-3 rounded-lg shadow-sm">
+                        <h4 class="font-bold text-desa-earth mb-1">🎯 Strategi Wirausaha (Rekomendasi)</h4>
+                        <p id="profileStrategy" class="text-gray-600 leading-relaxed"></p>
+                    </div>
+                    <div class="bg-white p-3 rounded-lg shadow-sm">
+                        <h4 class="font-bold text-teal-700 mb-1">💡 Sektor Inovasi Hijau</h4>
+                        <p id="profileInnovation" class="text-gray-600 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Input Wisata Desa Sendiri -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                <h3 class="font-bold text-desa-dark text-base mb-2"><i class="fa-solid fa-map-pin text-desa-earth"></i> Tambah Titik Wisata/Potensi Desa Sendiri</h3>
+                <p class="text-xs text-gray-500 mb-4">Plotting spot wisata lokal desa Anda langsung ke peta di atas dengan memasukkan nama dan koordinat lokal.</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <input type="text" id="spotName" placeholder="Nama Wisata (Misal: Air Terjun Cantik)" class="w-full p-2 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green">
+                    <select id="spotType" class="w-full p-2 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green">
+                        <option value="nature">Wisata Alam (Biru)</option>
+                        <option value="farm">Eko-Pertanian (Hijau)</option>
+                        <option value="business">Eko-Homestay & Kuliner (Orange)</option>
+                    </select>
+                    <input type="text" id="spotDesc" placeholder="Keterangan / Aturan Pelestarian" class="w-full p-2 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green col-span-1 md:col-span-2">
+                </div>
+                <div class="flex justify-between items-center mt-3">
+                    <p class="text-[10px] text-gray-400"><i class="fa-solid fa-info-circle"></i> Koordinat otomatis disimulasikan sesuai wilayah peta aktif di atas.</p>
+                    <button onclick="addCustomSpot()" class="bg-desa-earth hover:bg-orange-800 text-white font-bold px-4 py-2 rounded text-xs shadow transition">
+                        <i class="fa-solid fa-plus-circle"></i> Tambah ke Peta
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: MODUL BELAJAR & TEKNOLOGI -->
+        <section id="learn-sec" class="page-section">
+            <h2 class="text-xl md:text-2xl font-bold text-desa-dark mb-1"><i class="fa-solid fa-laptop-code text-desa-green"></i> Laboratorium Inovasi Energi Terbarukan</h2>
+            <p class="text-xs md:text-sm text-gray-500 mb-4">Pelajari skema teknik sistem teknologi ramah lingkungan, cara kerja komponen utamanya, serta panduan merakitnya.</p>
+
+            <!-- Toggle Modul -->
+            <div class="flex gap-2 mb-6">
+                <button onclick="switchTechModul('solar')" id="btn-mod-solar" class="flex-1 bg-desa-green text-white font-bold py-2.5 px-4 rounded-xl text-xs md:text-sm shadow transition">
+                    <i class="fa-solid fa-solar-panel"></i> PLTS Mandiri (Off-Grid)
+                </button>
+                <button onclick="switchTechModul('dryer')" id="btn-mod-dryer" class="flex-1 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold py-2.5 px-4 rounded-xl text-xs md:text-sm shadow-sm transition">
+                    <i class="fa-solid fa-house-fire"></i> Solar Dryer Dome
+                </button>
+            </div>
+
+            <!-- MODUL 1: PLTS Mandiri -->
+            <div id="tech-solar" class="space-y-6">
+                <!-- Visual / Animasi Interaktif SVG -->
+                <div class="bg-slate-900 p-4 rounded-2xl shadow-inner text-white">
+                    <h4 class="text-xs text-desa-sun font-bold uppercase mb-2 tracking-wide text-center">Simulasi Arus Listrik PLTS Mandiri (Klik Komponen)</h4>
+                    <div class="max-w-md mx-auto">
+                        <svg viewBox="0 0 400 240" class="w-full h-auto">
+                            <!-- Cahaya Matahari -->
+                            <g>
+                                <circle cx="40" cy="40" r="15" fill="#f59e0b" class="animate-pulse" />
+                                <line x1="40" y1="65" x2="40" y2="90" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" />
+                                <line x1="60" y1="55" x2="80" y2="70" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" />
+                            </g>
+
+                            <!-- Panel Surya -->
+                            <rect x="20" y="100" width="80" height="45" rx="3" fill="#1e3a8a" stroke="#ffffff" stroke-width="2" class="cursor-pointer" onclick="showCompInfo('solar_panel')" />
+                            <line x1="20" y1="122" x2="100" y2="122" stroke="#ffffff" stroke-width="1" />
+                            <line x1="46" y1="100" x2="46" y2="145" stroke="#ffffff" stroke-width="1" />
+                            <line x1="72" y1="100" x2="72" y2="145" stroke="#ffffff" stroke-width="1" />
+                            <text x="30" y="160" fill="#ffffff" font-size="8" font-weight="bold">Panel Surya</text>
+
+                            <!-- SCC (Solar Charge Controller) -->
+                            <rect x="160" y="80" width="80" height="40" rx="3" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" class="cursor-pointer" onclick="showCompInfo('solar_scc')" />
+                            <text x="175" y="104" fill="#ffffff" font-size="8" font-weight="bold">Solar SCC</text>
+                            
+                            <!-- Baterai -->
+                            <rect x="160" y="170" width="80" height="40" rx="4" fill="#14532d" stroke="#ffffff" stroke-width="1.5" class="cursor-pointer" onclick="showCompInfo('solar_batt')" />
+                            <rect x="175" y="165" width="10" height="5" fill="#ef4444" />
+                            <rect x="215" y="165" width="10" height="5" fill="#3b82f6" />
+                            <text x="180" y="194" fill="#ffffff" font-size="8" font-weight="bold">Baterai Aki</text>
+
+                            <!-- Inverter -->
+                            <rect x="300" y="110" width="70" height="40" rx="3" fill="#c2410c" stroke="#ffffff" stroke-width="1.5" class="cursor-pointer" onclick="showCompInfo('solar_inverter')" />
+                            <text x="312" y="134" fill="#ffffff" font-size="8" font-weight="bold">Inverter AC</text>
+
+                            <!-- Kabel Penghubung (Kuning: Listrik Mengalir) -->
+                            <!-- Panel ke SCC -->
+                            <path d="M 100 120 L 160 100" fill="none" stroke="#eab308" stroke-width="2" class="electricity-flow" />
+                            <!-- SCC ke Baterai -->
+                            <path d="M 200 120 L 200 165" fill="none" stroke="#eab308" stroke-width="2" class="electricity-flow" />
+                            <!-- SCC ke Inverter -->
+                            <path d="M 240 100 L 300 130" fill="none" stroke="#eab308" stroke-width="2" class="electricity-flow" />
+
+                            <!-- Indikasi Klik -->
+                            <circle cx="60" cy="122" r="2" fill="#ef4444" class="animate-ping" />
+                            <circle cx="200" cy="100" r="2" fill="#ef4444" class="animate-ping" />
+                            <circle cx="200" cy="190" r="2" fill="#ef4444" class="animate-ping" />
+                            <circle cx="335" cy="130" r="2" fill="#ef4444" class="animate-ping" />
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Detail Panel Komponen Dinamis -->
+                <div id="solarCompCard" class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-desa-sun">
+                    <h4 class="font-bold text-desa-dark text-sm" id="solarCompTitle">Klik salah satu komponen berkedip di atas</h4>
+                    <p class="text-xs text-gray-600 mt-1" id="solarCompDesc">Materi pelajaran KIK SMK mengajarkan inovasi pemanfaatan energi alam bebas polusi demi mewujudkan desa masa depan mandiri energi.</p>
+                </div>
+
+                <!-- Panduan Merakit PLTS Mandiri -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                    <h4 class="font-bold text-desa-dark text-sm mb-3"><i class="fa-solid fa-wrench"></i> Prosedur Perakitan PLTS Off-Grid SMK</h4>
+                    <ol class="space-y-3 text-xs text-gray-700">
+                        <li class="flex gap-2">
+                            <span class="bg-desa-green text-white font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0">1</span>
+                            <div>
+                                <strong class="text-gray-900">Hubungkan Baterai ke SCC Terlebih Dahulu:</strong> 
+                                Hubungkan kutub positif (+) dan negatif (-) baterai ke port baterai di SCC. Ini sangat vital agar mikrokontroler SCC menyala dan mendeteksi tegangan sistem (12V/24V) secara tepat sebelum panel surya dipasang.
+                            </div>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="bg-desa-green text-white font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0">2</span>
+                            <div>
+                                <strong class="text-gray-900">Hubungkan Panel Surya ke SCC:</strong> 
+                                Hubungkan kabel keluaran positif dan negatif panel surya ke port PV di SCC. Hindari terbalik (+ dan -) karena dapat memicu kerusakan. Panel mulai memproduksi energi dari paparan radiasi surya.
+                            </div>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="bg-desa-green text-white font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0">3</span>
+                            <div>
+                                <strong class="text-gray-900">Pasangkan Inverter ke Baterai:</strong> 
+                                Hubungkan input Inverter ke terminal Baterai secara langsung (bukan ke output beban SCC karena arus start-up inverter sangat tinggi). Inverter berfungsi mengubah arus searah (DC) aki menjadi arus bolak-balik (AC) bertegangan 220V untuk homestay atau charger gawai turis.
+                            </div>
+                        </li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- MODUL 2: Solar Dryer Dome (Hidden by default) -->
+            <div id="tech-dryer" class="space-y-6 hidden">
+                <!-- Visual / Animasi Interaktif SVG Kubah Pengering -->
+                <div class="bg-slate-900 p-4 rounded-2xl shadow-inner text-white">
+                    <h4 class="text-xs text-desa-sun font-bold uppercase mb-2 tracking-wide text-center">Skema Perpindahan Panas Kubah Surya (Klik Komponen)</h4>
+                    <div class="max-w-md mx-auto">
+                        <svg viewBox="0 0 400 240" class="w-full h-auto">
+                            <!-- Matahari -->
+                            <circle cx="200" cy="30" r="18" fill="#f59e0b" class="animate-pulse" />
+                            <!-- Sinar Menembus Kubah -->
+                            <line x1="200" y1="55" x2="200" y2="90" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4" />
+                            <line x1="170" y1="50" x2="140" y2="85" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4" />
+                            <line x1="230" y1="50" x2="260" y2="85" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4" />
+
+                            <!-- Kubah Polycarbonate Transparan -->
+                            <path d="M 60 190 A 140 140 0 0 1 340 190" fill="none" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" class="cursor-pointer" onclick="showCompInfo('dryer_dome')" />
+                            <text x="145" y="80" fill="#22d3ee" font-size="8" font-weight="bold">Atap Polikarbonat</text>
+
+                            <!-- Lantai Hitam Absorber Panas -->
+                            <rect x="50" y="190" width="300" height="15" fill="#1e293b" stroke="#ffffff" stroke-width="1" class="cursor-pointer" onclick="showCompInfo('dryer_floor')" />
+                            <text x="140" y="202" fill="#ffffff" font-size="7">Lantai Beton Absorber Hitam</text>
+
+                            <!-- Rak Pengering Komoditas Pertanian -->
+                            <rect x="110" y="145" width="180" height="8" fill="#d97706" class="cursor-pointer" onclick="showCompInfo('dryer_tray')" />
+                            <text x="160" y="141" fill="#f59e0b" font-size="7" font-weight="bold">Rak Hasil Tani (Kopi/Kakao)</text>
+
+                            <!-- Kipas Exhaust Angin (Ventilasi) -->
+                            <circle cx="320" cy="115" r="10" fill="#3b82f6" class="cursor-pointer" onclick="showCompInfo('dryer_fan')" />
+                            <line x1="320" y1="105" x2="320" y2="125" stroke="#ffffff" stroke-width="1" />
+                            <line x1="310" y1="115" x2="330" y2="115" stroke="#ffffff" stroke-width="1" />
+                            <text x="335" y="118" fill="#3b82f6" font-size="8" font-weight="bold">Fan Exhaust</text>
+
+                            <!-- Aliran Udara Lembab keluar melalui Kipas -->
+                            <path d="M 240 150 Q 280 130 310 115" fill="none" stroke="#3b82f6" stroke-width="1.5" class="heat-flow" />
+
+                            <!-- Indikasi Klik -->
+                            <circle cx="200" cy="95" r="2" fill="#ef4444" class="animate-ping" />
+                            <circle cx="200" cy="180" r="2" fill="#ef4444" class="animate-ping" />
+                            <circle cx="200" cy="148" r="2" fill="#ef4444" class="animate-ping" />
+                            <circle cx="320" cy="115" r="2" fill="#ef4444" class="animate-ping" />
+                        </svg>
+                    </div>
+                </div>
+
+                <!-- Detail Panel Komponen Dinamis -->
+                <div id="dryerCompCard" class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-500">
+                    <h4 class="font-bold text-desa-dark text-sm" id="dryerCompTitle">Klik bagian-bagian kubah di atas</h4>
+                    <p class="text-xs text-gray-600 mt-1" id="dryerCompDesc">Inovasi Solar Dryer Dome mempercepat pengeringan biji kopi pasca panen di pedesaan, melindungi komoditas dari kontaminasi hujan, debu, serta jamur.</p>
+                </div>
+
+                <!-- Panduan Merakit Solar Dryer Dome -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                    <h4 class="font-bold text-desa-dark text-sm mb-3"><i class="fa-solid fa-wrench"></i> Panduan Langkah Membikin Kubah Pengering</h4>
+                    <ol class="space-y-3 text-xs text-gray-700">
+                        <li class="flex gap-2">
+                            <span class="bg-blue-600 text-white font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0">1</span>
+                            <div>
+                                <strong class="text-gray-900">Konstruksi Pondasi Absorber:</strong> 
+                                Buat fondasi lantai datar semen dengan dicat lapisan hitam pekat non-toksik atau dilapisi material penyerap panas. Tujuannya adalah menangkap energi radiasi inframerah dari matahari dan melepaskannya kembali sebagai energi panas di dalam ruangan.
+                            </div>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="bg-blue-600 text-white font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0">2</span>
+                            <div>
+                                <strong class="text-gray-900">Rangka & Penutup Polikarbonat:</strong> 
+                                Dirikan struktur lengkung setengah lingkaran dari logam galvanis tahan karat. Pasang lembaran polikarbonat khusus anti-UV setebal 6-8mm. Ini menciptakan efek rumah kaca yang menahan panas di dalam kubah (suhu bisa mencapai 50-60°C).
+                            </div>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="bg-blue-600 text-white font-bold w-5 h-5 flex items-center justify-center rounded-full shrink-0">3</span>
+                            <div>
+                                <strong class="text-gray-900">Sistem Ventilasi Ventilator:</strong> 
+                                Pasang kipas hisap (*exhaust fan*) di sisi atas ujung kubah dan lubang masukan udara di ujung bawah lainnya. Hubungkan kipas dengan panel surya kecil mandiri 50 WP agar kipas berputar otomatis di siang hari menyedot uap air keluar dari komoditas pertanian.
+                            </div>
+                        </li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- Kuis Kewirausahaan Hijau -->
+            <div class="bg-gradient-to-r from-green-50 to-emerald-100 p-5 rounded-2xl shadow-md border border-green-200 mt-6">
+                <h3 class="font-bold text-md text-desa-dark mb-4 flex items-center gap-2"><i class="fa-solid fa-graduation-cap"></i> Kuis Evaluasi Pemahaman Inovasi</h3>
+                <div id="quiz-container">
+                    <p id="question-text" class="font-semibold text-xs md:text-sm mb-4 text-gray-800">1. Urutan penyambungan sirkuit PLTS mandiri yang benar demi menjaga keselamatan alat adalah...</p>
+                    <div class="space-y-2" id="answer-buttons">
+                        <!-- Diisi Otomatis -->
+                    </div>
+                </div>
+                <div id="quiz-result" class="hidden text-center p-4">
+                    <h4 class="text-xl font-bold text-desa-green mb-2">Hebat, Kuis Selesai!</h4>
+                    <p class="text-xs text-gray-700">Skor Kompetensi Anda: <span id="quiz-score" class="font-bold text-lg"></span>/100</p>
+                    <button onclick="resetQuiz()" class="mt-4 bg-desa-green text-white text-xs px-4 py-2 rounded shadow hover:bg-desa-dark transition font-semibold">Ulangi Kuis</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: UMKM & QR -->
+        <section id="umkm-sec" class="page-section">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-xl md:text-2xl font-bold text-desa-dark"><i class="fa-solid fa-basket-shopping text-desa-green"></i> Etalase Produk Kreatif Desa</h2>
+                <button onclick="toggleAddProductForm()" class="bg-desa-green hover:bg-desa-dark text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow transition flex items-center gap-1">
+                    <i class="fa-solid fa-plus-circle"></i> Tambah Produk Baru
+                </button>
+            </div>
+            <p class="text-xs text-gray-500 mb-6">Wadah siswa merancang produk kreatif lokal. Unggah foto produk, masukkan data, dan hasilkan kode QR promosi untuk memesan langsung via WhatsApp.</p>
+
+            <!-- Form Tambah Produk (Hidden by default) -->
+            <div id="addProductForm" class="hidden bg-white p-5 rounded-2xl shadow-md mb-6 border border-desa-light animate-slide-up">
+                <h3 class="font-bold text-sm text-desa-dark mb-4 pb-2 border-b"><i class="fa-solid fa-upload"></i> Unggah & Daftarkan Produk Baru</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Nama Produk Kreatif</label>
+                            <input type="text" id="prodName" placeholder="Cth: Kopi Arabika Robusta Karanganyar" class="w-full p-2.5 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Deskripsi & Keunggulan</label>
+                            <textarea id="prodDesc" placeholder="Jelaskan keunikan produk..." class="w-full p-2.5 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none h-16" required></textarea>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">Harga Jual (Rp)</label>
+                                <input type="number" id="prodPrice" placeholder="Cth: 35000" class="w-full p-2.5 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none" required>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-600 mb-1">No. WhatsApp Pemesanan</label>
+                                <input type="text" id="prodWA" placeholder="Cth: 08123456789" class="w-full p-2.5 border border-gray-300 rounded text-xs focus:ring-1 focus:ring-desa-green focus:outline-none" required>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Foto Produk Kreatif</label>
+                            <input type="file" id="prodImage" accept="image/*" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-green-50 file:text-desa-green hover:file:bg-green-100">
+                        </div>
+                    </div>
+                </div>
+                <button onclick="saveProduct()" class="w-full mt-4 bg-desa-green hover:bg-desa-dark text-white font-bold py-2.5 rounded text-xs transition shadow">
+                    <i class="fa-solid fa-save"></i> Tayangkan Produk & Aktifkan QR Code
+                </button>
+            </div>
+
+            <!-- Status Jika Kosong -->
+            <div id="emptyState" class="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center my-4">
+                <div class="bg-gray-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400 text-2xl">
+                    <i class="fa-solid fa-basket-shopping"></i>
+                </div>
+                <h4 class="font-bold text-gray-700 text-sm">Belum Ada Produk yang Terdaftar</h4>
+                <p class="text-xs text-gray-500 max-w-sm mx-auto mt-1">Silakan klik tombol "Tambah Produk Baru" untuk merancang dan menampilkan produk kewirausahaan kreasi orisinal Anda.</p>
+            </div>
+
+            <!-- Grid Produk -->
+            <div id="productGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Diisi otomatis oleh inputan user -->
+            </div>
+        </section>
+
+        <!-- SECTION: KALKULATOR WIRAUSAHA -->
+        <section id="calc-sec" class="page-section">
+            <h2 class="text-xl md:text-2xl font-bold text-desa-dark mb-1"><i class="fa-solid fa-chart-line text-desa-green"></i> Simulator Perencanaan Bisnis SMK</h2>
+            <p class="text-xs md:text-sm text-gray-500 mb-6">Hitung kelayakan finansial usaha rancangan mandiri Anda secara instan untuk melatih insting wirausaha profesional.</p>
+            
+            <div class="bg-white p-6 rounded-2xl shadow-xl border border-gray-100 max-w-lg mx-auto border-t-8 border-desa-green">
+                <h3 class="font-bold text-center text-base mb-1 text-desa-dark">Analisis Kelayakan Finansial Usaha</h3>
+                <p class="text-[11px] text-center text-gray-400 mb-6">Lengkapi formulir di bawah untuk memproyeksikan pendapatan</p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Nama Usaha Mandiri</label>
+                        <input type="text" id="calcBusinessName" placeholder="Cth: Homestay Lestari Indah" class="w-full p-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-desa-green focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Jenis Produk / Jasa</label>
+                        <input type="text" id="calcProductType" placeholder="Cth: Penginapan Tenaga Surya" class="w-full p-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-desa-green focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Kapasitas (Unit/Hari)</label>
+                        <input type="number" id="calcQty" value="5" class="w-full p-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-desa-green focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Harga Jual Per Unit (Rp)</label>
+                        <input type="number" id="calcPrice" value="200000" class="w-full p-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-desa-green focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Volume Penjualan (Hari/Bulan)</label>
+                        <input type="number" id="calcDays" value="12" max="30" class="w-full p-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-desa-green focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="mb-5 bg-orange-50 p-3 rounded-lg border border-orange-200">
+                    <label class="block text-xs font-semibold text-orange-800 mb-1"><i class="fa-solid fa-shield-halved"></i> Estimasi Biaya Operasional & Bahan Baku (Rp / Bulan)</label>
+                    <input type="number" id="calcCost" value="300000" class="w-full p-2.5 border border-orange-300 rounded-lg text-xs focus:ring-2 focus:ring-orange-500 focus:outline-none bg-white">
+                </div>
+                
+                <button onclick="calculateProfessionalRevenue()" class="w-full bg-gradient-to-r from-desa-green to-desa-dark text-white font-bold py-3 px-4 rounded-lg text-xs md:text-sm hover:shadow-lg transition">
+                    <i class="fa-solid fa-calculator"></i> Kalkulasikan Kelayakan Finansial
+                </button>
+
+                <!-- Panel Output Hasil Kalkulator -->
+                <div id="calcResult" class="mt-6 hidden bg-green-50 p-4 rounded-xl border border-green-200 animate-slide-up">
+                    <div class="text-center pb-2 border-b border-green-200 mb-3">
+                        <h4 class="font-bold text-desa-dark text-sm" id="calcTitleLabel">Homestay Lestari Indah</h4>
+                        <p class="text-[10px] text-gray-500" id="calcTypeLabel">Layanan: Penginapan Tenaga Surya</p>
+                    </div>
+                    <div class="space-y-2 text-xs">
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Pendapatan Kotor Bulanan:</span>
+                            <span class="font-bold text-gray-800" id="calcGross">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-600">Biaya Operasional Bulanan:</span>
+                            <span class="font-bold text-red-600" id="calcCostLabel">Rp 0</span>
+                        </div>
+                        <div class="flex justify-between text-sm pt-2 border-t border-dashed border-green-300">
+                            <span class="font-bold text-desa-dark">Proyeksi Laba Bersih Bulanan:</span>
+                            <span class="font-extrabold text-desa-dark" id="calcNet">Rp 0</span>
+                        </div>
+                    </div>
+                    <button onclick="downloadBusinessPlan()" class="mt-4 w-full bg-desa-earth hover:bg-orange-800 text-white font-bold py-2 rounded text-xs transition">
+                        <i class="fa-solid fa-file-arrow-down"></i> Unduh Ringkasan Rancangan Bisnis (TXT)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal QR Code Pemesanan -->
+    <div id="qrModal" class="fixed inset-0 bg-black/70 flex items-center justify-center z-[100] hidden">
+        <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-sm w-full text-center relative mx-4 animate-slide-up">
+            <button onclick="closeQRModal()" class="absolute top-2 right-4 text-2xl text-gray-500 hover:text-red-500">&times;</button>
+            <h3 class="font-bold text-base mb-1 text-gray-800" id="qrTitle">QR Code Promo</h3>
+            <p class="text-xs text-gray-500 mb-4">Scan QR code ini untuk memesan langsung melalui gawai.</p>
+            <div id="qrcode-container" class="bg-white p-2 flex justify-center mb-4 min-h-[160px]"></div>
+            <button onclick="closeQRModal()" class="bg-gray-100 text-gray-800 py-2 rounded font-bold text-xs hover:bg-gray-200 transition w-full">Kembali</button>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="md:hidden fixed bottom-0 w-full bg-white border-t border-gray-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] z-50">
+        <div class="flex justify-around items-center h-16">
+            <button onclick="nav('home')" class="nav-btn-mob text-desa-green flex flex-col items-center justify-center w-full h-full text-[10px] font-medium">
+                <i class="fa-solid fa-house text-base mb-1"></i> Beranda
+            </button>
+            <button onclick="nav('map-sec')" class="nav-btn-mob text-gray-400 hover:text-desa-green flex flex-col items-center justify-center w-full h-full text-[10px] font-medium transition">
+                <i class="fa-solid fa-map-location-dot text-base mb-1"></i> Peta
+            </button>
+            <button onclick="nav('learn-sec')" class="nav-btn-mob text-gray-400 hover:text-desa-green flex flex-col items-center justify-center w-full h-full text-[10px] font-medium transition">
+                <i class="fa-solid fa-laptop-code text-base mb-1"></i> Inovasi
+            </button>
+            <button onclick="nav('umkm-sec')" class="nav-btn-mob text-gray-400 hover:text-desa-green flex flex-col items-center justify-center w-full h-full text-[10px] font-medium transition">
+                <i class="fa-solid fa-basket-shopping text-base mb-1"></i> UMKM
+            </button>
+            <button onclick="nav('calc-sec')" class="nav-btn-mob text-gray-400 hover:text-desa-green flex flex-col items-center justify-center w-full h-full text-[10px] font-medium transition">
+                <i class="fa-solid fa-chart-line text-base mb-1"></i> Hitung
+            </button>
+        </div>
+    </nav>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        // --- 1. SCRIPT DEKLARASI DATA & NAVIGATION ---
+        let map = null;
+        let mapMarkers = [];
+
+        // Data 38 Provinsi di Indonesia beserta 514 Kabupaten/Kota LENGKAP 100%
+        const regionalData = {
+            "Aceh": ["Aceh Barat", "Aceh Barat Daya", "Aceh Besar", "Aceh Jaya", "Aceh Selatan", "Aceh Singkil", "Aceh Tamiang", "Aceh Tengah", "Aceh Tenggara", "Aceh Timur", "Aceh Utara", "Bener Meriah", "Bireuen", "Gayo Lues", "Nagan Raya", "Pidie", "Pidie Jaya", "Simeulue", "Kota Banda Aceh", "Kota Langsa", "Kota Lhokseumawe", "Kota Sabang", "Kota Subulussalam"],
+            "Sumatera Utara": ["Asahan", "Batu Bara", "Dairi", "Deli Serdang", "Humbang Hasundutan", "Karo", "Labuhanbatu", "Labuhanbatu Selatan", "Labuhanbatu Utara", "Langkat", "Mandailing Natal", "Nias", "Nias Barat", "Nias Selatan", "Nias Utara", "Padang Lawas", "Padang Lawas Utara", "Pakpak Bharat", "Samosir", "Serdang Bedagai", "Simalungun", "Tapanuli Selatan", "Tapanuli Tengah", "Tapanuli Utara", "Toba", "Kota Binjai", "Kota Gunungsitoli", "Kota Medan", "Kota Padangsidimpuan", "Kota Pematangsiantar", "Kota Sibolga", "Kota Tanjungbalai", "Kota Tebing Tinggi"],
+            "Sumatera Barat": ["Agam", "Dharmasraya", "Kepulauan Mentawai", "Lima Puluh Kota", "Padang Pariaman", "Pasaman", "Pasaman Barat", "Pesisir Selatan", "Sijunjung", "Solok", "Solok Selatan", "Tanah Datar", "Kota Bukittinggi", "Kota Padang", "Kota Padang Panjang", "Kota Pariaman", "Kota Payakumbuh", "Kota Sawahlunto", "Kota Solok"],
+            "Riau": ["Bengkalis", "Indragiri Hilir", "Indragiri Hulu", "Kampar", "Kepulauan Meranti", "Kuantan Singingi", "Pelalawan", "Rokan Hilir", "Rokan Hulu", "Siak", "Kota Dumai", "Kota Pekanbaru"],
+            "Jambi": ["Batanghari", "Bungo", "Kerinci", "Merangin", "Muaro Jambi", "Sarolangun", "Tanjung Jabung Barat", "Tanjung Jabung Timur", "Tebo", "Kota Jambi", "Kota Sungai Penuh"],
+            "Sumatera Selatan": ["Banyuasin", "Empat Lawang", "Lahat", "Muara Enim", "Musi Banyuasin", "Musi Rawas", "Musi Rawas Utara", "Ogan Ilir", "Ogan Komering Ilir", "Ogan Komering Ulu", "Ogan Komering Ulu Selatan", "Ogan Komering Ulu Timur", "Penukal Abab Lematang Ilir", "Kota Lubuklinggau", "Kota Pagar Alam", "Kota Palembang", "Kota Prabumulih"],
+            "Bengkulu": ["Bengkulu Selatan", "Bengkulu Tengah", "Bengkulu Utara", "Kaur", "Kepahiang", "Lebong", "Mukomuko", "Rejang Lebong", "Seluma", "Kota Bengkulu"],
+            "Lampung": ["Lampung Barat", "Lampung Selatan", "Lampung Tengah", "Lampung Timur", "Lampung Utara", "Mesuji", "Pesawaran", "Pesisir Barat", "Pringsewu", "Tanggamus", "Tulang Bawang", "Tulang Bawang Barat", "Way Kanan", "Kota Bandar Lampung", "Kota Metro"],
+            "Kepulauan Bangka Belitung": ["Bangka", "Bangka Barat", "Bangka Selatan", "Bangka Tengah", "Belitung", "Belitung Timur", "Kota Pangkalpinang"],
+            "Kepulauan Riau": ["Bintan", "Karimun", "Kepulauan Anambas", "Lingga", "Natuna", "Kota Batam", "Kota Tanjungpinang"],
+            "DKI Jakarta": ["Kepulauan Seribu", "Kota Jakarta Barat", "Kota Jakarta Pusat", "Kota Jakarta Selatan", "Kota Jakarta Timur", "Kota Jakarta Utara"],
+            "Jawa Barat": ["Bandung", "Bandung Barat", "Bekasi", "Bogor", "Ciamis", "Cianjur", "Cirebon", "Garut", "Indramayu", "Karawang", "Kuningan", "Majalengka", "Pangandaran", "Purwakarta", "Subang", "Sukabumi", "Sumedang", "Tasikmalaya", "Kota Bandung", "Kota Banjar", "Kota Bekasi", "Kota Bogor", "Kota Cimahi", "Kota Cirebon", "Kota Depok", "Kota Sukabumi", "Kota Tasikmalaya"],
+            "Jawa Tengah": ["Banjarnegara", "Banyumas", "Batang", "Blora", "Boyolali", "Brebes", "Cilacap", "Demak", "Grobogan", "Jepara", "Karanganyar", "Kebumen", "Kendal", "Klaten", "Kudus", "Magelang", "Pati", "Pekalongan", "Pemalang", "Purbalingga", "Purworejo", "Rembang", "Semarang", "Sragen", "Sukoharjo", "Tegal", "Temanggung", "Wonogiri", "Wonosobo", "Kota Magelang", "Kota Pekalongan", "Kota Salatiga", "Kota Semarang", "Kota Surakarta", "Kota Tegal"],
+            "DI Yogyakarta": ["Bantul", "Gunungkidul", "Kulon Progo", "Sleman", "Kota Yogyakarta"],
+            "Jawa Timur": ["Bangkalan", "Banyuwangi", "Blitar", "Bojonegoro", "Bondowoso", "Gresik", "Jember", "Jombang", "Kediri", "Lamongan", "Lumajang", "Madiun", "Magetan", "Malang", "Mojokerto", "Nganjuk", "Ngawi", "Pacitan", "Pamekasan", "Pasuruan", "Ponorogo", "Probolinggo", "Sampang", "Sidoarjo", "Situbondo", "Sumenep", "Trenggalek", "Tuban", "Tulungagung", "Kota Batu", "Kota Blitar", "Kota Kediri", "Kota Madiun", "Kota Malang", "Kota Mojokerto", "Kota Pasuruan", "Kota Probolinggo", "Kota Surabaya"],
+            "Banten": ["Lebak", "Pandeglang", "Serang", "Tangerang", "Kota Cilegon", "Kota Serang", "Kota Tangerang", "Kota Tangerang Selatan"],
+            "Bali": ["Badung", "Bangli", "Buleleng", "Gianyar", "Jembrana", "Karangasem", "Klungkung", "Tabanan", "Kota Denpasar"],
+            "Nusa Tenggara Barat": ["Bima", "Dompu", "Lombok Barat", "Lombok Tengah", "Lombok Timur", "Lombok Utara", "Sumbawa", "Sumbawa Barat", "Kota Bima", "Kota Mataram"],
+            "Nusa Tenggara Timur": ["Alor", "Belu", "Ende", "Flores Timur", "Kupang", "Lembata", "Malaka", "Manggarai", "Manggarai Barat", "Manggarai Timur", "Nagekeo", "Ngada", "Rote Ndao", "Sabu Raijua", "Sikka", "Sumba Barat", "Sumba Barat Daya", "Sumba Tengah", "Sumba Timur", "Timor Tengah Selatan", "Timor Tengah Utara", "Kota Kupang"],
+            "Kalimantan Barat": ["Bengkayang", "Kapuas Hulu", "Kayong Utara", "Ketapang", "Kubu Raya", "Landak", "Melawi", "Mempawah", "Sambas", "Sanggau", "Sekadau", "Sintang", "Kota Pontianak", "Kota Singkawang"],
+            "Kalimantan Tengah": ["Barito Selatan", "Barito Timur", "Barito Utara", "Gunung Mas", "Kapuas", "Katingan", "Kotawaringin Barat", "Kotawaringin Timur", "Lamandau", "Murung Raya", "Pulang Pisau", "Sukamara", "Seruyan", "Kota Palangka Raya"],
+            "Kalimantan Selatan": ["Balangan", "Banjar", "Barito Kuala", "Hulu Sungai Selatan", "Hulu Sungai Tengah", "Hulu Sungai Utara", "Kotabaru", "Tabalong", "Tanah Bumbu", "Tanah Laut", "Tapin", "Kota Banjarbaru", "Kota Banjarmasin"],
+            "Kalimantan Timur": ["Berau", "Kutai Barat", "Kutai Kartanegara", "Kutai Timur", "Mahakam Ulu", "Paser", "Penajam Paser Utara", "Kota Balikpapan", "Kota Bontang", "Kota Samarinda"],
+            "Kalimantan Utara": ["Bulungan", "Malinau", "Nunukan", "Tana Tidung", "Kota Tarakan"],
+            "Sulawesi Utara": ["Bolaang Mongondow", "Bolaang Mongondow Selatan", "Bolaang Mongondow Timur", "Bolaang Mongondow Utara", "Kepulauan Sangihe", "Kepulauan Siau Tagulandang Biaro", "Kepulauan Talaud", "Minahasa", "Minahasa Selatan", "Minahasa Tenggara", "Minahasa Utara", "Kota Bitung", "Kota Kotamobagu", "Kota Manado", "Kota Tomohon"],
+            "Sulawesi Tengah": ["Banggai", "Banggai Kepulauan", "Banggai Laut", "Buol", "Donggala", "Morowali", "Morowali Utara", "Parigi Moutong", "Poso", "Sigi", "Tojo Una-Una", "Tolitoli", "Kota Palu"],
+            "Sulawesi Selatan": ["Bantaeng", "Barru", "Bone", "Bulukumba", "Enrekang", "Gowa", "Jeneponto", "Kepulauan Selayar", "Luwu", "Luwu Timur", "Luwu Utara", "Maros", "Pangkajene dan Kepulauan", "Pinrang", "Sidenreng Rappang", "Sinjai", "Soppeng", "Takalar", "Tana Toraja", "Toraja Utara", "Wajo", "Kota Makassar", "Kota Palopo", "Kota Parepare"],
+            "Sulawesi Tenggara": ["Bombana", "Buton", "Buton Selatan", "Buton Tengah", "Buton Utara", "Kolaka", "Kolaka Timur", "Kolaka Utara", "Konawe", "Konawe Kepulauan", "Konawe Selatan", "Konawe Utara", "Muna", "Muna Barat", "Wakatobi", "Kota Baubau", "Kota Kendari"],
+            "Gorontalo": ["Boalemo", "Bone Bolango", "Gorontalo", "Gorontalo Utara", "Pohuwato", "Kota Gorontalo"],
+            "Sulawesi Barat": ["Majene", "Mamasa", "Mamuju", "Mamuju Tengah", "Pasangkayu", "Polewali Mandar"],
+            "Maluku": ["Buru", "Buru Selatan", "Kepulauan Aru", "Maluku Barat Daya", "Maluku Tengah", "Maluku Tenggara", "Kepulauan Tanimbar", "Seram Bagian Barat", "Seram Bagian Timur", "Kota Ambon", "Kota Tual"],
+            "Maluku Utara": ["Halmahera Barat", "Halmahera Selatan", "Halmahera Tengah", "Halmahera Timur", "Halmahera Utara", "Kepulauan Sula", "Pulau Morotai", "Pulau Taliabu", "Kota Ternate", "Kota Tidore Kepulauan"],
+            "Papua": ["Biak Numfor", "Jayapura", "Keerom", "Kepulauan Yapen", "Mamberamo Raya", "Sarmi", "Supiori", "Waropen", "Kota Jayapura"],
+            "Papua Barat": ["Fakfak", "Kaimana", "Manokwari", "Manokwari Selatan", "Pegunungan Arfak", "Teluk Bintuni", "Teluk Wondama"],
+            "Papua Selatan": ["Asmat", "Boven Digoel", "Mappi", "Merauke"],
+            "Papua Tengah": ["Deiyai", "Dogiyai", "Intan Jaya", "Mimika", "Nabire", "Paniai", "Puncak", "Puncak Jaya"],
+            "Papua Pegunungan": ["Jayawijaya", "Lanny Jaya", "Mamberamo Tengah", "Nduga", "Pegunungan Bintang", "Tolikara", "Yahukimo", "Yalimo"],
+            "Papua Barat Daya": ["Maybrat", "Raja Ampat", "Sorong", "Sorong Selatan", "Tambrauw", "Kota Sorong"]
+        };
+
+        // Analisis Potensi Riil Berdasarkan Provinsi (Fakta & Valid BPS)
+        const potentialProfiles = {
+            "Aceh": { desc: "Berdasarkan data BPS, Aceh unggul dalam sektor pertanian (kopi Gayo, pala, nilam), perikanan tangkap, serta memiliki potensi wisata bahari dan religi yang kuat.", strategy: "Agrowisata kopi terpadu dan pengembangan homestay syariah berbasis kearifan lokal.", innovation: "Pemanfaatan Solar Dryer Dome untuk pengeringan biji kopi Gayo kualitas ekspor." },
+            "Sumatera Utara": { desc: "Memiliki Destinasi Super Prioritas Danau Toba, ditopang sektor perkebunan (sawit, karet, kopi Mandailing) dan keragaman budaya Batak-Melayu.", strategy: "Pengembangan eco-homestay di pesisir danau/pegunungan dan hilirisasi produk kerajinan Ulos.", innovation: "Pemanfaatan PLTS Off-Grid untuk penerangan kawasan wisata alam terpencil." },
+            "Sumatera Barat": { desc: "Ditopang sektor pertanian (padi, rempah) dan pariwisata (lembah ngarai, budaya Minangkabau). Terkenal dengan kuliner yang mendunia.", strategy: "Ekowisata budaya dan kuliner lokal dipadu atraksi kesenian di lanskap alam pegunungan.", innovation: "Teknologi pengering surya pintar untuk menjaga higienitas komoditas rempah dan kerupuk sanjai." },
+            "Riau": { desc: "Pusat industri pengolahan (CPO, kertas, migas) terbesar di Sumatera, dengan hamparan lahan gambut dan perkebunan sawit rakyat.", strategy: "Pengembangan produk turunan kelapa sawit/sagu (zero waste) dan eduwisata lahan gambut.", innovation: "Sistem irigasi bertenaga surya untuk mitigasi karhutla dan menjaga kelembaban gambut." },
+            "Kepulauan Riau": { desc: "Wilayah kepulauan dengan keunggulan sektor industri manufaktur (Batam/Bintan), pariwisata bahari lintas negara, dan perikanan laut.", strategy: "Pengembangan wisata bahari pesisir dan produk olahan hasil laut kualitas ekspor.", innovation: "Desalinasi air laut bertenaga surya (Solar RO) untuk penyediaan air bersih di pulau kecil." },
+            "Jambi": { desc: "Berdasarkan statistik wilayah, Jambi unggul di sektor perkebunan (karet, kelapa sawit, kayu manis Kerinci) dan wisata alam pegunungan.", strategy: "Agrowisata kayu manis/kopi dan ekowisata penyangga Taman Nasional Kerinci Seblat.", innovation: "Kubah Pengering Surya untuk komoditas kayu manis dan kopi dataran tinggi." },
+            "Sumatera Selatan": { desc: "Lumbung energi (batu bara) dan lumbung pangan/perkebunan (karet, sawit, kopi Pagaralam). Terkenal dengan potensi perikanan sungai.", strategy: "Inovasi agroindustri kopi lokal dan budidaya perikanan air tawar (bahan baku pempek).", innovation: "Pompa air bertenaga surya untuk kolam budidaya ikan mandiri energi." },
+            "Kepulauan Bangka Belitung": { desc: "Kaya akan hasil tambang timah, komoditas lada putih (Muntok White Pepper), dan pariwisata pantai berkarakter granit eksotis.", strategy: "Reklamasi eks-tambang menjadi kawasan agrowisata/ekowisata dan hilirisasi lada putih.", innovation: "Instalasi PLTS Terapung di kolong (danau) bekas tambang timah." },
+            "Bengkulu": { desc: "Memiliki keunggulan pesisir barat Sumatera, perkebunan kopi robusta, kelapa sawit, serta ekowisata hutan (habitat Bunga Rafflesia).", strategy: "Ekowisata konservasi flora langka dan pengolahan biji kopi robusta petik merah.", innovation: "Solar Dryer Dome khusus untuk memaksimalkan profil rasa kopi robusta lokal." },
+            "Lampung": { desc: "Pintu gerbang Sumatera dengan produksi kopi robusta, lada hitam, pisang, tebu, dan singkong terbesar nasional. Potensi wisata bahari sangat tinggi.", strategy: "Agroindustri pengolahan keripik/pisang dan desa wisata bahari berbasis konservasi koral.", innovation: "Sistem pompa irigasi tenaga surya untuk lahan pertanian tadah hujan." },
+            "DKI Jakarta": { desc: "Pusat jasa, keuangan, dan perdagangan nasional. Keterbatasan lahan disiasati dengan ekonomi kreatif, jasa pariwisata kota, dan Kepulauan Seribu.", strategy: "Pengembangan urban farming (hidroponik), bank sampah, dan wisata edukasi sejarah.", innovation: "Instalasi Solar Rooftop untuk operasional kafe/UMKM dan pemanenan air hujan." },
+            "Jawa Barat": { desc: "Pusat industri manufaktur terbesar dengan kontribusi pertanian tinggi (padi, teh, sayur). Destinasi pariwisata alam pegunungan favorit di Indonesia.", strategy: "Kembangkan paket agrowisata petik sayur/buah organik terintegrasi penginapan ramah lingkungan.", innovation: "Pemanfaatan mikrohidro (PLTMH) pada aliran sungai pegunungan desa." },
+            "Banten": { desc: "Wilayah industri padat di utara, namun memiliki potensi agraris, pariwisata pantai, dan budaya murni (Baduy) di wilayah selatan.", strategy: "Desa wisata budaya kearifan lokal (zero carbon) dan produk kerajinan bambu/gula aren.", innovation: "Sistem pengering tenaga surya hibrid untuk produksi gula aren higienis." },
+            "Jawa Tengah": { desc: "Provinsi dengan sentra industri pengolahan, sektor pertanian pangan yang kuat, serta potensi pariwisata alam dan UMKM lokal yang tersebar luas.", strategy: "Padukan wisata edukasi kearifan lokal dengan homestay eco-friendly dan galeri kriya.", innovation: "Kubah Pengering Surya untuk hasil bumi dan limbah kayu sebagai briket biomassa." },
+            "DI Yogyakarta": { desc: "Pusat pendidikan dan pariwisata budaya andalan Indonesia. Industri kreatif UMKM (batik, perak, anyaman) dan kuliner sangat berkembang pesat.", strategy: "Konsep desa wisata digital berbasis UMKM suvenir ramah lingkungan dan kuliner sehat.", innovation: "PLTS Mandiri (Solar Rooftop) pada atap-atap galeri kerajinan dan pusat batik." },
+            "Jawa Timur": { desc: "Lumbung pangan nasional (padi, tebu, jagung), industri manufaktur maju, serta ekowisata pegunungan berapi kelas dunia (Bromo, Ijen).", strategy: "Paket ekowisata minat khusus (hiking, vulkanologi) dan agroindustri hortikultura berkelanjutan.", innovation: "Sistem Pemanas Air Tenaga Surya (Solar Water Heater) untuk homestay daerah dingin." },
+            "Bali": { desc: "Kawasan pariwisata global dengan keunggulan seni, budaya, lanskap terasering sawah (Subak), dan ekosistem kreatif UMKM yang mapan.", strategy: "Pengembangan wisata wellness (kesehatan), kerajinan bambu premium, dan eco-lodge pedesaan.", innovation: "Lampu penerangan jalan mandiri tenaga surya di rute tracking desa/sawah." },
+            "Nusa Tenggara Barat": { desc: "Memiliki KEK Mandalika, pariwisata bahari, pegunungan Rinjani, serta sentra peternakan sapi dan pertanian jagung nasional.", strategy: "Homestay pesisir laut ramah lingkungan, budidaya mutiara, dan kerajinan tenun ikat lokal.", innovation: "Desalinasi air laut bertenaga surya (Solar RO) untuk penyediaan air bersih UMKM pesisir." },
+            "Nusa Tenggara Timur": { desc: "Wisata alam endemik kelas dunia (Komodo, Kelimutu), budaya tenun tingkat tinggi, dan potensi peternakan besar di lanskap sabana kering.", strategy: "Pariwisata berbasis komunitas (Community Based Tourism), penjualan tenun ikat, dan peternakan.", innovation: "Pompa air celup bertenaga surya murni (Solar Water Pump) untuk irigasi lahan kering." },
+            "Kalimantan Barat": { desc: "Berdasarkan data spasial, didominasi sungai besar (Kapuas), kebun sawit, karet, lidah buaya, dan jeruk unggulan (Sambas).", strategy: "Ekowisata susur sungai, pengolahan agroindustri lidah buaya, dan kerajinan anyaman akar.", innovation: "Desain perahu wisata bertenaga motor listrik panel surya untuk menyusuri sungai." },
+            "Kalimantan Tengah": { desc: "Kawasan konservasi orangutan (Tanjung Puting), lahan gambut luas, serta produsen rotan, sawit, dan karet.", strategy: "Ekowisata konservasi satwa endemik liar dan hilirisasi kerajinan furnitur rotan lestari.", innovation: "Sistem sensor cuaca mikro bertenaga surya untuk deteksi dini titik api." },
+            "Kalimantan Selatan": { desc: "Terkenal dengan budaya sungai (Pasar Terapung), lumbung padi Kalimantan, tambang batu bara, sawit, dan kerajinan sasirangan.", strategy: "Optimalisasi wisata sungai budaya, agrowisata rawa, dan produksi kain sasirangan pewarna alam.", innovation: "Sistem pompa air sirkulasi tenaga surya untuk pertanian lahan rawa lebak." },
+            "Kalimantan Timur": { desc: "Pusat IKN Nusantara dengan kekuatan ekonomi migas/batu bara. Potensi pariwisata Kepulauan Derawan dan pelestarian hutan hujan tropis.", strategy: "Penyediaan jasa rantai pasok pangan ke IKN (smart farming) dan ekowisata hutan.", innovation: "Sistem IoT Pertanian Cerdas (Smart Green House) bertenaga PLTS Off-grid." },
+            "Kalimantan Utara": { desc: "Provinsi perbatasan darat dengan keunggulan sumber daya air raksasa (PLTA), perikanan (tambak udang), dan kehutanan alam.", strategy: "Ekspor produk olahan hasil perikanan laut/tambak dan wisata budaya Dayak di pedalaman.", innovation: "Cold Storage (Ruang Pendingin Ikan) tangkapan yang disokong oleh Hybrid PLTS." },
+            "Sulawesi Utara": { desc: "Pusat produsen kelapa (Nyiur Melambai), pala, cengkeh, dan ekowisata bahari kelas dunia (Bunaken, KEK Likupang).", strategy: "Produksi virgin coconut oil (VCO) premium, pariwisata laut (diving lodge), dan kuliner rempah.", innovation: "Alat pengering kopra (kelapa) berbasis Solar Dome untuk menghindari asap pembakaran kayu." },
+            "Gorontalo": { desc: "Sentra produksi jagung nasional (Agropolitan), perikanan Teluk Tomini, serta wisata spesies endemik hiu paus purba.", strategy: "Hilirisasi olahan pangan berbasis jagung dan ekowisata bahari dengan zonasi konservasi ketat.", innovation: "Mesin pemipil jagung bertenaga dinamo DC dari panel surya off-grid." },
+            "Sulawesi Tengah": { desc: "Pusat pengolahan nikel terbesar, produsen kakao unggulan, dan memiliki wisata alam eksotis Taman Nasional Lore Lindu & Kepulauan Togean.", strategy: "Pengembangan UMKM cokelat artisan dari biji kakao lokal dan homestay pesisir.", innovation: "Solar Dryer khusus kakao yang mengontrol kelembaban secara otomatis saat fermentasi." },
+            "Sulawesi Barat": { desc: "Penghasil kakao, kopi robusta (Mamasa), kelapa sawit, serta memiliki kebudayaan kemaritiman Sandeq yang kuat.", strategy: "Pengembangan agrowisata kopi/kakao pegunungan Mamasa dan produk kriya tenun Mandar.", innovation: "Penggunaan energi listrik tenaga surya untuk operasional mesin sangrai (roaster) kopi UMKM." },
+            "Sulawesi Selatan": { desc: "Lumbung pangan utama (beras, jagung) Indonesia Timur. Memiliki destinasi budaya eksotis Toraja dan maritim Tanjung Bira.", strategy: "Desa wisata adat arsitektur Tongkonan, agrowisata lumbung padi, dan tenun sutera Bugis.", innovation: "Pembangkit Listrik Tenaga Mikro Hidro (PLTMH) dan pemanfaatan Biogas dari limbah ternak." },
+            "Sulawesi Tenggara": { desc: "Kaya akan tambang nikel, aspal, pertanian kakao, jambu mete, dan surganya terumbu karang di Taman Nasional Wakatobi.", strategy: "Pengembangan ekolodge bahari standar internasional dan pengolahan camilan jambu mete.", innovation: "PLTS terapung kecil untuk lampu rumpon penarik ikan nelayan laut di malam hari." },
+            "Maluku": { desc: "Provinsi Seribu Pulau yang historis sebagai pusat Rempah-Rempah dunia (Pala, Cengkeh, Fuli). Potensi perikanan pelagis dan wisata bahari (Banda Neira).", strategy: "Revitalisasi wisata sejarah rempah terintegrasi dengan pengemasan rempah artisan premium.", innovation: "Cold Storage Mini berbasis panel surya atap untuk kelompok nelayan pulau kecil." },
+            "Maluku Utara": { desc: "Pusat hilirisasi nikel, dengan sejarah panjang Kesultanan Ternate/Tidore, produsen rempah unggulan, kelapa, dan ekowisata gunung api/laut.", strategy: "Wisata sejarah kesultanan dan produksi turunan kelapa/rempah organik kualitas ekspor.", innovation: "Sistem pengeringan rempah presisi menggunakan teknologi Solar Tunnel Dryer." },
+            "Papua": { desc: "Memiliki lanskap Danau Sentani yang ikonik, sumber daya hutan melimpah, serta komoditas sagu, kopi, dan perikanan air tawar.", strategy: "Produksi olahan sagu modern (bebas gluten), kerajinan ukiran kayu, dan festival budaya Sentani.", innovation: "Mesin pemeras sagu efisien bertenaga surya untuk membantu produktivitas kelompok tani desa." },
+            "Papua Barat": { desc: "Kaya potensi migas lepas pantai, konservasi hutan hujan tropis paripurna, dan perkebunan pala endemik (Pala Fakfak).", strategy: "Pengembangan produk turunan pala (sirup, minyak atsiri) dan desa ekowisata pengamatan satwa endemik.", innovation: "Penyulingan minyak atsiri pala (Destilasi) menggunakan energi hybrid biomassa dan surya." },
+            "Papua Selatan": { desc: "Kawasan dataran rendah berawa yang ditetapkan sebagai lumbung pangan (padi, tebu) (Merauke). Potensi ukiran budaya kriya Asmat.", strategy: "Agroindustri pertanian lahan basah berkelanjutan dan pengembangan galeri ekspor ukiran kriya Asmat.", innovation: "Pompa irigasi bertenaga surya berkapasitas besar untuk memanajemen tata kelola air rawa." },
+            "Papua Tengah": { desc: "Pusat tambang emas (Freeport) dengan pegunungan es eksotis Cartenz. Menghasilkan Kopi Arabika spesiality berkualitas sangat tinggi.", strategy: "Pengembangan wisata pendakian ekstrem (alpine) berbasis masyarakat dan ekspor kopi Arabika spesiality.", innovation: "Pemanas air surya (SWH) tahan beku untuk fasilitas basecamp pendakian di suhu dataran tinggi." },
+            "Papua Pegunungan": { desc: "Satu-satunya provinsi yang tidak memiliki lautan. Terkenal dengan Lembah Baliem, budaya Honai, Kopi Wamena, dan pertanian ubi jalar.", strategy: "Ekowisata budaya antropologi, festival lembah Baliem, dan budidaya ubi jalar endemik berprotein tinggi.", innovation: "Penerangan jalan desa dan kelistrikan homestay Honai 100% menggunakan PLTS Off-Grid ramah lingkungan." },
+            "Papua Barat Daya": { desc: "Memiliki kawasan KEK Sorong dan surga bawah laut global Raja Ampat dengan mega-biodiversitas koral tertinggi di dunia.", strategy: "Ekolodge berbasis kelautan zero-waste, produksi kerajinan noken, dan paket wisata konservasi laut ketat.", innovation: "Sistem PLTS Off-Grid total (mandiri energi 100%) dan pengolahan sampah plastik laut menjadi produk kriya." }
+        };
+
+        // Mengatur Fallback Gambar jika Unsplash gagal dimuat
+        function handleImageError(image, type) {
+            let svgString = '';
+            if (type === 'sawah') {
+                svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 800 400"><rect width="800" height="400" fill="#15803d"/><text x="400" y="200" fill="#ffffff" font-size="28" font-family="Arial" text-anchor="middle" font-weight="bold">Lansekap Sawah Indonesia</text></svg>`;
+            } else if (type === 'petani') {
+                svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 400 200"><rect width="400" height="200" fill="#16a34a"/><text x="200" y="100" fill="#ffffff" font-size="16" font-family="Arial" text-anchor="middle">Agrikultur Nusantara</text></svg>`;
+            } else if (type === 'wirausaha') {
+                svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 400 200"><rect width="400" height="200" fill="#ea580c"/><text x="200" y="100" fill="#ffffff" font-size="16" font-family="Arial" text-anchor="middle">Sentra UMKM Lokal</text></svg>`;
+            } else {
+                svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 400 200"><rect width="400" height="200" fill="#0284c7"/><text x="200" y="100" fill="#ffffff" font-size="16" font-family="Arial" text-anchor="middle">Ekowisata Berkelanjutan</text></svg>`;
+            }
+            image.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(svgString);
+        }
+
+        function populateProvinsi() {
+            const provSelect = document.getElementById('inputProvinsi');
+            // Urutkan provinsi berdasarkan abjad agar rapi
+            const provKeys = Object.keys(regionalData).sort();
+            
+            provKeys.forEach(prov => {
+                const opt = document.createElement('option');
+                opt.value = prov;
+                opt.innerText = prov;
+                provSelect.appendChild(opt);
+            });
+        }
+
+        function nav(sectionId) {
+            document.querySelectorAll('.page-section').forEach(sec => {
+                sec.classList.remove('active');
+            });
+            document.getElementById(sectionId).classList.add('active');
+            
+            // Desktop active state UI
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active', 'text-desa-green');
+                if(btn.getAttribute('onclick').includes(sectionId)) {
+                    btn.classList.add('active');
+                }
+            });
+
+            // Mobile active state UI
+            document.querySelectorAll('.nav-btn-mob').forEach(btn => {
+                btn.classList.remove('text-desa-green');
+                btn.classList.add('text-gray-400');
+                if(btn.getAttribute('onclick').includes(sectionId)) {
+                    btn.classList.remove('text-gray-400');
+                    btn.classList.add('text-desa-green');
+                }
+            });
+
+            // Re-render Leaflet Map size when map section is selected (mandatory fix for Leaflet hidden divs)
+            if(sectionId === 'map-sec' && map) {
+                setTimeout(() => { map.invalidateSize(); }, 100);
+            }
+        }
+
+        // --- 2. MAP LOGIC & LOCAL GEOLOCATION SIMULATION ---
+        function initMap() {
+            if (map !== null) return; // Cegah inisialisasi ganda
+            
+            // Default center: Indonesia (Borobudur/Yogyakarta Area for beautiful start)
+            map = L.map('map').setView([-7.606, 110.221], 12);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+
+        function updateKabupatenDropdown() {
+            const prov = document.getElementById('inputProvinsi').value;
+            const kabSelect = document.getElementById('inputKabupaten');
+            
+            kabSelect.innerHTML = '<option value="">Pilih Kabupaten</option>';
+            if(prov && regionalData[prov]) {
+                const sortedKab = [...regionalData[prov]].sort();
+                sortedKab.forEach(kab => {
+                    const opt = document.createElement('option');
+                    opt.value = kab;
+                    opt.innerText = kab;
+                    kabSelect.appendChild(opt);
+                });
+            }
+        }
+
+        async function getCoordinates(desa, kec, kab, prov) {
+            // Pencarian Geocoding dari yang paling spesifik ke yang paling umum
+            const queries = [
+                `${desa}, ${kec}, ${kab}, ${prov}, Indonesia`,
+                `${kec}, ${kab}, ${prov}, Indonesia`,
+                `${kab}, ${prov}, Indonesia`
+            ];
+
+            for (let q of queries) {
+                try {
+                    // Menggunakan OpenStreetMap Nominatim API (Gratis, pelacakan akurat setara Google Maps)
+                    const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
+                    const data = await response.json();
+                    if (data && data.length > 0) {
+                        return [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+                    }
+                } catch (e) {
+                    console.error("Geocoding error:", e);
+                }
+            }
+            return null; // Fallback jika titik ekstrem tidak ditemukan
+        }
+
+        async function analyzeLocalPotential() {
+            const prov = document.getElementById('inputProvinsi').value;
+            const kab = document.getElementById('inputKabupaten').value;
+            const kec = document.getElementById('inputKecamatan').value;
+            const desa = document.getElementById('inputDesa').value;
+            const btnAnalyze = document.getElementById('btnAnalyze');
+
+            if(!prov || !kab || !kec || !desa) {
+                alert("Mohon isi lengkap seluruh data wilayah (Provinsi, Kabupaten, Kecamatan, Desa)!");
+                return;
+            }
+
+            // Ubah tombol jadi status loading satelit
+            const originalBtnText = btnAnalyze.innerHTML;
+            btnAnalyze.innerHTML = '<i class="fa-solid fa-satellite-dish fa-beat-fade"></i> Melacak Titik Lokasi Nyata...';
+            btnAnalyze.disabled = true;
+            btnAnalyze.classList.add('opacity-70');
+
+            // Cari koordinat asli melalui Geocoding API secara Real-Time
+            let finalCoords = await getCoordinates(desa, kec, kab, prov);
+
+            // Kembalikan kondisi tombol
+            btnAnalyze.innerHTML = originalBtnText;
+            btnAnalyze.disabled = false;
+            btnAnalyze.classList.remove('opacity-70');
+
+            // Jika API gagal mengidentifikasi desa di pedalaman, gunakan fallback ke titik ibu kota provinsi terdekat
+            if (!finalCoords) {
+                let targetCoords = [-7.606, 110.221]; // Default Jawa
+                if (prov.includes("Sumatera") || prov.includes("Aceh") || prov.includes("Riau") || prov.includes("Jambi") || prov.includes("Bengkulu") || prov.includes("Lampung")) {
+                    targetCoords = [-0.947, 100.417]; 
+                } else if (prov.includes("Jawa") || prov.includes("DKI") || prov.includes("Banten") || prov.includes("Yogyakarta")) {
+                    targetCoords = [-7.005, 110.438];
+                } else if (prov.includes("Bali") || prov.includes("Nusa Tenggara")) {
+                    targetCoords = [-8.650, 115.216];
+                } else if (prov.includes("Kalimantan")) {
+                    targetCoords = [-0.502, 117.153];
+                } else if (prov.includes("Sulawesi") || prov.includes("Gorontalo")) {
+                    targetCoords = [-2.548, 118.014];
+                } else if (prov.includes("Maluku") || prov.includes("Papua")) {
+                    targetCoords = [-4.630, 136.883];
+                }
+                
+                // Tambahkan random offset tipis agar titik antar desa berbeda jika menggunakan fallback regional
+                const latOffset = (Math.random() - 0.5) * 0.15;
+                const lngOffset = (Math.random() - 0.5) * 0.15;
+                finalCoords = [targetCoords[0] + latOffset, targetCoords[1] + lngOffset];
+                
+                alert("Titik desa spesifik tidak ditemukan di database global satelit. Menggunakan perkiraan titik regional Kabupaten/Provinsi.");
+            }
+
+            // Update Peta Leaflet ke titik koordinat nyata yang paling akurat (Zoom lebih dekat)
+            map.setView(finalCoords, 14);
+            
+            // Hapus penanda lama
+            mapMarkers.forEach(m => map.removeLayer(m));
+            mapMarkers = [];
+
+            // Tambahkan Penanda Utama Desa baru pada lokasi nyata
+            const markerIcon = L.divIcon({
+                className: 'custom-main-icon',
+                html: `<div style="background-color:#16a34a; padding:6px; border-radius:50%; border:3px solid white; width:36px; height:36px; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 6px rgba(0,0,0,0.4);"><i class="fa-solid fa-tree-city" style="color:white; font-size:16px;"></i></div>`,
+                iconSize: [36, 36],
+                iconAnchor: [18, 18],
+                popupAnchor: [0, -18]
+            });
+
+            const mainMarker = L.marker(finalCoords, {icon: markerIcon}).addTo(map);
+            mainMarker.bindPopup(`
+                <div style="text-align:center; font-family:sans-serif;">
+                    <span style="background-color:#14532d; color:white; font-size:10px; font-weight:bold; padding:2px 6px; border-radius:10px;">TITIK UTAMA DESA</span>
+                    <h4 style="margin:5px 0 0 0; font-weight:bold; color:#14532d;">Desa ${desa}</h4>
+                    <p style="margin:2px 0; font-size:11px; color:#555;">Kec. ${kec}, ${kab}</p>
+                </div>
+            `).openPopup();
+            mapMarkers.push(mainMarker);
+
+            // Tampilkan Profil Analisis Potensi Lokal Riil dengan sistem FALLBACK Cerdas
+            const profile = potentialProfiles[prov] || {
+                desc: "Wilayah dengan kekayaan alam dan sosial-budaya nusantara yang khas. Menurut data BPS, daerah ini memiliki potensi besar untuk dikembangkan menjadi kawasan ekowisata, agroindustri, dan sentra UMKM mandiri.",
+                strategy: "Pemberdayaan masyarakat lokal setempat melalui pemanfaatan sumber daya alam yang berkelanjutan, memadukan kearifan lokal dengan inovasi teknologi ramah lingkungan.",
+                innovation: "Penerapan sistem energi surya skala mikro untuk menunjang operasional industri kecil, serta adopsi digitalisasi dalam pemasaran produk karya warga."
+            };
+
+            document.getElementById('profileDesaName').innerText = `Desa ${desa}, ${kab}`;
+            document.getElementById('profileDesaDesc').innerText = `Berdasarkan pemetaan statistik geografis, Desa ${desa} yang berkedudukan di wilayah administratif ${kab}, Provinsi ${prov} memiliki karakteristik ekonomi dan ekologi sejalan dengan wilayah provinsinya. ${profile.desc}`;
+            
+            // Injeksi dinamis nama Kabupaten/Kota agar strategi wirausaha lebih personal
+            document.getElementById('profileStrategy').innerText = `Rekomendasi bagi Wirausaha di ${kab}: ${profile.strategy}`;
+            document.getElementById('profileInnovation').innerText = profile.innovation;
+            
+            document.getElementById('potentialResult').classList.remove('hidden');
+        }
+
+        // Fitur Tambah Titik Wisata Sendiri oleh Siswa
+        function addCustomSpot() {
+            const name = document.getElementById('spotName').value;
+            const type = document.getElementById('spotType').value;
+            const desc = document.getElementById('spotDesc').value;
+
+            if(!name || !desc) {
+                alert("Mohon masukkan Nama Spot dan Keterangannya!");
+                return;
+            }
+
+            if(mapMarkers.length === 0) {
+                alert("Silakan input dan muat daerah administrasi Desa terlebih dahulu di formulir atas!");
+                return;
+            }
+
+            // Cari koordinat acak di sekitar pusat peta aktif
+            const mapCenter = map.getCenter();
+            const rLat = (Math.random() - 0.5) * 0.02;
+            const rLng = (Math.random() - 0.5) * 0.02;
+            const spotCoords = [mapCenter.lat + rLat, mapCenter.lng + rLng];
+
+            let color = '#2563eb'; // Biru untuk alam
+            let icon = 'fa-solid fa-water';
+
+            if(type === 'farm') {
+                color = '#16a34a'; // Hijau pertanian
+                icon = 'fa-solid fa-leaf';
+            } else if(type === 'business') {
+                color = '#ea580c'; // Jingga Homestay
+                icon = 'fa-solid fa-house-chimney-window';
+            }
+
+            // Buat marker baru
+            const spotIcon = L.divIcon({
+                className: 'custom-spot-icon',
+                html: `<div style="background-color:white; padding:5px; border-radius:50%; border:2.5px solid ${color}; width:30px; height:30px; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.3);"><i class="${icon}" style="color:${color}; font-size:13px;"></i></div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+                popupAnchor: [0, -15]
+            });
+
+            const newMarker = L.marker(spotCoords, {icon: spotIcon}).addTo(map);
+            newMarker.bindPopup(`
+                <div style="text-align:center;">
+                    <h4 style="margin:0; font-weight:bold; color:${color}; font-size:13px;">${name}</h4>
+                    <p style="margin:5px 0 0 0; font-size:11px; color:#444;">${desc}</p>
+                </div>
+            `).openPopup();
+            
+            mapMarkers.push(newMarker);
+
+            // Reset Form Spot
+            document.getElementById('spotName').value = '';
+            document.getElementById('spotDesc').value = '';
+            alert(`Berhasil menambahkan spot "${name}" pada peta desa!`);
+        }
+
+        // --- 3. MODUL INOVASI: TEKNOLOGI ENERGI ---
+        const solarComponents = {
+            solar_panel: {
+                title: "Panel Surya (Photovoltaic Module)",
+                desc: "Berperan menangkap partikel cahaya matahari (foton) dan mengubahnya menjadi energi listrik arus searah (DC) melalui fenomena fisika efek fotovoltaik."
+            },
+            solar_scc: {
+                title: "Solar Charge Controller (SCC)",
+                desc: "Pengendali sistem pengisian daya pintar. Mengatur aliran arus searah dari panel surya menuju baterai agar pengisian konstan dan mencegah pengisian berlebih (*overcharge*) yang merusak baterai."
+            },
+            solar_batt: {
+                title: "Baterai Aki (Deep Cycle Storage)",
+                desc: "Wadah penyimpanan energi listrik sisa pengisian siang hari. Baterai tipe Deep Cycle didesain khusus agar dapat dikuras dayanya secara berulang tanpa cepat aus guna menyuplai kebutuhan malam hari."
+            },
+            solar_inverter: {
+                title: "Inverter DC to AC",
+                desc: "Alat konverter elektronika daya yang mengubah tegangan searah (DC 12V/24V) dari baterai menjadi tegangan bolak-balik (AC 220V) standar kelistrikan rumah tangga."
+            }
+        };
+
+        const dryerComponents = {
+            dryer_dome: {
+                title: "Atap Lengkung Polikarbonat (Polycarbonate Sheet)",
+                desc: "Melindungi bahan tani dari guyuran air hujan dan debu. Struktur polikarbonat transparan ini menahan radiasi sinar inframerah matahari sehingga menghasilkan efek rumah kaca guna menaikkan temperatur udara internal kubah secara signifikan."
+            },
+            dryer_floor: {
+                title: "Lantai Beton Absorber Panas",
+                desc: "Lantai semen padat yang sengaja dilapisi cat hitam pekat untuk menyerap secara maksimal spektrum cahaya matahari, lalu melepaskannya kembali sebagai gelombang panas yang merata di dalam kubah."
+            },
+            dryer_tray: {
+                title: "Rak Pengering Bertingkat (Trays)",
+                desc: "Tempat meletakkan komoditas biji kopi atau kakao. Konstruksi jaring mengoptimalkan sirkulasi aliran udara panas di sekeliling permukaan produk agar proses evaporasi air berlangsung kilat."
+            },
+            dryer_fan: {
+                title: "Kipas Pembuang Kelembaban (Exhaust Fan)",
+                desc: "Kipas bertenaga panel surya kecil yang dipasang di bagian atas kubah untuk menarik udara lembab sisa proses penguapan hasil bumi keluar kubah, sehingga kelembaban udara internal tetap terjaga rendah."
+            }
+        };
+
+        function switchTechModul(type) {
+            if(type === 'solar') {
+                document.getElementById('tech-solar').classList.remove('hidden');
+                document.getElementById('tech-dryer').classList.add('hidden');
+                
+                document.getElementById('btn-mod-solar').className = "flex-1 bg-desa-green text-white font-bold py-2.5 px-4 rounded-xl text-xs md:text-sm shadow transition";
+                document.getElementById('btn-mod-dryer').className = "flex-1 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold py-2.5 px-4 rounded-xl text-xs md:text-sm shadow-sm transition";
+            } else {
+                document.getElementById('tech-solar').classList.add('hidden');
+                document.getElementById('tech-dryer').classList.remove('hidden');
+
+                document.getElementById('btn-mod-solar').className = "flex-1 bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-bold py-2.5 px-4 rounded-xl text-xs md:text-sm shadow-sm transition";
+                document.getElementById('btn-mod-dryer').className = "flex-1 bg-blue-600 text-white font-bold py-2.5 px-4 rounded-xl text-xs md:text-sm shadow transition";
+            }
+        }
+
+        function showCompInfo(compKey) {
+            if(solarComponents[compKey]) {
+                const item = solarComponents[compKey];
+                document.getElementById('solarCompTitle').innerText = `🔌 Komponen: ${item.title}`;
+                document.getElementById('solarCompDesc').innerText = item.desc;
+            } else if(dryerComponents[compKey]) {
+                const item = dryerComponents[compKey];
+                document.getElementById('dryerCompTitle').innerText = `🌾 Komponen: ${item.title}`;
+                document.getElementById('dryerCompDesc').innerText = item.desc;
+            }
+        }
+
+        // --- 4. KUIS EVALUASI INOVASI ---
+        let currentQuestion = 0;
+        let score = 0;
+        const questions = [
+            {
+                q: "1. Urutan penyambungan sirkuit PLTS mandiri yang benar demi menjaga keselamatan pengoperasian alat adalah...",
+                options: [
+                    { t: "A. Panel Surya -> Inverter -> Baterai Aki", isCorrect: false },
+                    { t: "B. Baterai Aki -> SCC -> Panel Surya -> Inverter", isCorrect: true },
+                    { t: "C. Panel Surya -> SCC -> Inverter -> Baterai Aki", isCorrect: false }
+                ]
+            },
+            {
+                q: "2. Alasan mengapa lantai Solar Dryer Dome dicat warna hitam pekat adalah...",
+                options: [
+                    { t: "A. Agar bernilai estetis tinggi dan modern", isCorrect: false },
+                    { t: "B. Untuk mereduksi temperatur berlebih di siang bolong", isCorrect: false },
+                    { t: "C. Berfungsi sebagai absorber penyerap gelombang panas matahari secara optimal", isCorrect: true }
+                ]
+            },
+            {
+                q: "3. Peran krusial kipas exhaust (ventilator) pada kubah Solar Dryer Dome adalah...",
+                options: [
+                    { t: "A. Memutar udara dingin luar masuk ke dalam kubah", isCorrect: false },
+                    { t: "B. Menyedot dan mengeluarkan akumulasi uap air lembab sisa proses pengeringan kopi", isCorrect: true },
+                    { t: "C. Menggiling sisa-sisa debu yang menempel di rak", isCorrect: false }
+                ]
+            }
+        ];
+
+        function checkAnswer(isCorrect) {
+            if (isCorrect) score += (100 / questions.length);
+            
+            currentQuestion++;
+            if (currentQuestion < questions.length) {
+                renderQuestion();
+            } else {
+                document.getElementById('quiz-container').classList.add('hidden');
+                document.getElementById('quiz-result').classList.remove('hidden');
+                document.getElementById('quiz-score').innerText = Math.round(score);
+            }
+        }
+
+        function renderQuestion() {
+            const q = questions[currentQuestion];
+            document.getElementById('question-text').innerText = q.q;
+            const btnContainer = document.getElementById('answer-buttons');
+            btnContainer.innerHTML = '';
+            
+            q.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left bg-white p-3 rounded shadow-sm border border-gray-100 hover:bg-desa-green hover:text-white transition text-xs";
+                btn.innerText = opt.t;
+                btn.onclick = () => checkAnswer(opt.isCorrect);
+                btnContainer.appendChild(btn);
+            });
+        }
+
+        function resetQuiz() {
+            currentQuestion = 0;
+            score = 0;
+            document.getElementById('quiz-container').classList.remove('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            renderQuestion();
+        }
+
+        // --- 5. UMKM & QR CODE LOGIC (MANDIRI KOSONG DI AWAL) ---
+        let umkmProducts = [];
+        
+        function loadUMKMData() {
+            const stored = localStorage.getItem('ecoDesaProductsV2');
+            if (stored) {
+                umkmProducts = JSON.parse(stored);
+                // Perbaikan: Beri ID otomatis pada produk di cache lama agar tombol hapus berfungsi
+                let perluDisimpan = false;
+                umkmProducts = umkmProducts.map(p => {
+                    if (!p.id) {
+                        p.id = Date.now() + Math.floor(Math.random() * 1000);
+                        perluDisimpan = true;
+                    }
+                    return p;
+                });
+                if (perluDisimpan) saveToStorage();
+            } else {
+                umkmProducts = []; // Sengaja kosong sesuai instruksi "agar diisi sendiri"
+            }
+            renderProducts();
+        }
+
+        function saveToStorage() {
+            localStorage.setItem('ecoDesaProductsV2', JSON.stringify(umkmProducts));
+        }
+
+        function toggleAddProductForm() {
+            const form = document.getElementById('addProductForm');
+            form.classList.toggle('hidden');
+        }
+
+        function saveProduct() {
+            const name = document.getElementById('prodName').value;
+            const desc = document.getElementById('prodDesc').value;
+            const price = document.getElementById('prodPrice').value;
+            const wa = document.getElementById('prodWA').value;
+            const imageInput = document.getElementById('prodImage');
+
+            if(!name || !price || !wa) {
+                alert("Mohon isi minimal Nama, Harga, dan Nomor WhatsApp Pemesanan!");
+                return;
+            }
+
+            const processProduct = (imgBase64) => {
+                umkmProducts.push({
+                    id: Date.now(),
+                    name: name,
+                    desc: desc,
+                    price: parseInt(price),
+                    wa: wa,
+                    image: imgBase64 || null
+                });
+
+                saveToStorage();
+                renderProducts();
+                
+                // Reset form
+                document.getElementById('prodName').value = '';
+                document.getElementById('prodDesc').value = '';
+                document.getElementById('prodPrice').value = '';
+                document.getElementById('prodWA').value = '';
+                imageInput.value = '';
+                toggleAddProductForm();
+                alert("Produk wirausahaan kreatif sukses ditayangkan!");
+            };
+
+            // Baca File Gambar jika diunggah siswa
+            if (imageInput.files && imageInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    processProduct(e.target.result);
+                };
+                reader.readAsDataURL(imageInput.files[0]);
+            } else {
+                processProduct(null); // Tanpa foto
+            }
+        }
+
+        function formatRupiah(number) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(number);
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('productGrid');
+            const emptyState = document.getElementById('emptyState');
+            grid.innerHTML = '';
+            
+            if(umkmProducts.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            umkmProducts.forEach(p => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-4 rounded-2xl shadow border border-gray-100 flex gap-4 items-center animate-slide-up";
+                
+                // Pratinjau Gambar atau Placeholder
+                const imgHTML = p.image 
+                    ? `<img src="${p.image}" class="w-20 h-20 object-cover rounded-xl shadow-sm shrink-0">`
+                    : `<div class="w-20 h-20 bg-emerald-50 text-desa-green flex items-center justify-center text-2xl rounded-xl shrink-0"><i class="fa-solid fa-image"></i></div>`;
+
+                card.innerHTML = `
+                    ${imgHTML}
+                    <div class="flex-1 min-w-0">
+                        <h4 class="font-bold text-desa-dark text-sm truncate">${p.name}</h4>
+                        <p class="text-[11px] text-gray-500 line-clamp-2">${p.desc || 'Tanpa keterangan tambahan.'}</p>
+                        <p class="text-desa-earth text-xs font-extrabold mt-1">${formatRupiah(p.price)}</p>
+                        
+                        <div class="flex gap-2 mt-2 flex-wrap">
+                            <button type="button" onclick="generateCustomQR('${p.name}', ${p.price}, '${p.wa}')" class="bg-emerald-50 hover:bg-emerald-100 text-desa-green py-1 px-2.5 rounded-lg text-[10px] font-bold transition flex items-center gap-1">
+                                <i class="fa-solid fa-qrcode"></i> Kode QR Promo
+                            </button>
+                            <a href="https://wa.me/${p.wa.replace(/\s+/g, '').replace(/^0/, '62')}?text=Halo%20saya%20tertarik%20dengan%20produk%20kreatif%20anda:%20${encodeURIComponent(p.name)}" target="_blank" class="bg-desa-green hover:bg-desa-dark text-white py-1 px-2.5 rounded-lg text-[10px] font-bold transition flex items-center gap-1">
+                            <a href="https://wa.me/${(p.wa || '').replace(/\s+/g, '').replace(/^0/, '62')}?text=Halo%20saya%20tertarik%20dengan%20produk%20kreatif%20anda:%20${encodeURIComponent(p.name)}" target="_blank" class="bg-desa-green hover:bg-desa-dark text-white py-1 px-2.5 rounded-lg text-[10px] font-bold transition flex items-center gap-1">
+                                <i class="fa-brands fa-whatsapp"></i> Hubungi Penjual
+                            </a>
+                            <button type="button" onclick="handleDeleteProduct(${p.id})" class="bg-red-50 hover:bg-red-100 text-red-600 py-1 px-2.5 rounded-lg text-[10px] font-bold transition flex items-center gap-1 ml-auto">
+                                <i class="fa-solid fa-trash"></i> Hapus
+                            </button>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function handleDeleteProduct(id) {
+            if(confirm("Apakah Anda yakin ingin menghapus produk ini dari etalase?")) {
+                umkmProducts = umkmProducts.filter(p => p.id !== id);
+                saveToStorage();
+                renderProducts();
+            }
+        }
+
+        let currentQR = null;
+        function generateCustomQR(name, price, wa) {
+            const modal = document.getElementById('qrModal');
+            const container = document.getElementById('qrcode-container');
+            document.getElementById('qrTitle').innerText = name;
+            
+            container.innerHTML = ''; // Clear
+            
+            // Konversi nomor WA lokal ke internasional 62
+            let formatWA = wa.replace(/\D/g, '');
+            if (formatWA.startsWith('0')) {
+                formatWA = '62' + formatWA.substring(1);
+            }
+
+            // Tautan pemesanan WhatsApp otomatis sebagai data QR Code
+            const waLink = `https://wa.me/${formatWA}?text=Halo%20Wirausaha%20EcoDesa!%20Saya%20tertarik%20ingin%20memesan%20produk%20kreatif:%20${encodeURIComponent(name)}%20berharga%20${encodeURIComponent(formatRupiah(price))}.`;
+            
+            currentQR = new QRCode(container, {
+                text: waLink,
+                width: 140,
+                height: 140,
+                colorDark : "#14532d",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+            
+            modal.classList.remove('hidden');
+        }
+
+        function closeQRModal() {
+            document.getElementById('qrModal').classList.add('hidden');
+        }
+
+        // --- 6. KALKULATOR RENCANA BISNIS MANDIRI ---
+        let businessProjection = {};
+
+        function calculateProfessionalRevenue() {
+            const name = document.getElementById('calcBusinessName').value;
+            const type = document.getElementById('calcProductType').value;
+            const qty = parseFloat(document.getElementById('calcQty').value);
+            const price = parseFloat(document.getElementById('calcPrice').value);
+            const days = parseFloat(document.getElementById('calcDays').value);
+            const cost = parseFloat(document.getElementById('calcCost').value);
+
+            if(!name || !type) {
+                alert("Mohon masukkan Nama Usaha dan Jenis Produk terlebih dahulu!");
+                return;
+            }
+
+            const grossRevenue = qty * price * days;
+            const netProfit = grossRevenue - cost;
+
+            document.getElementById('calcTitleLabel').innerText = name;
+            document.getElementById('calcTypeLabel').innerText = `Kategori/Layanan: ${type}`;
+            document.getElementById('calcGross').innerText = formatRupiah(grossRevenue);
+            document.getElementById('calcCostLabel').innerText = formatRupiah(cost);
+            
+            const netLabel = document.getElementById('calcNet');
+            netLabel.innerText = formatRupiah(netProfit);
+            if(netProfit < 0) {
+                netLabel.className = "font-extrabold text-red-600";
+            } else {
+                netLabel.className = "font-extrabold text-desa-green";
+            }
+
+            // Simpan rancangan ke variabel untuk diunduh
+            businessProjection = {
+                name: name,
+                type: type,
+                qty: qty,
+                price: price,
+                days: days,
+                cost: cost,
+                gross: grossRevenue,
+                net: netProfit
+            };
+
+            document.getElementById('calcResult').classList.remove('hidden');
+        }
+
+        function downloadBusinessPlan() {
+            if(!businessProjection.name) return;
+
+            const content = `================================================
+RANCANGAN DRAF PROYEKSI USAHA: ${businessProjection.name.toUpperCase()}
+Mata Pelajaran: Kreativitas, Inovasi, dan Kewirausahaan (SMK)
+================================================
+
+1. Jenis Produk/Jasa  : ${businessProjection.type}
+2. Kapasitas Produksi  : ${businessProjection.qty} unit per hari
+3. Tarif/Harga Jual    : ${formatRupiah(businessProjection.price)} per unit
+4. Hari Operasional    : ${businessProjection.days} hari per bulan
+------------------------------------------------
+ANALISIS FINANSIAL BULANAN:
+- Estimasi Pendapatan Kotor : ${formatRupiah(businessProjection.gross)}
+- Estimasi Biaya Operasional: ${formatRupiah(businessProjection.cost)}
+- Proyeksi Keuntungan Bersih: ${formatRupiah(businessProjection.net)}
+------------------------------------------------
+Status Kelayakan Usaha:
+${businessProjection.net > 0 ? "LAYAK & POTENSIAL DIKEMBANGKAN" : "EVALUASI BIAYA & STRATEGI HARGA JUAL"}
+
+Dibuat melalui aplikasi EcoDesa Explorer.`;
+
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `RencanaBisnis_${businessProjection.name.replace(/\s+/g, '_')}.txt`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+            alert("Berkas draf kelayakan bisnis berhasil diunduh ke gawai!");
+        }
+
+        // --- 7. LOAD ON STARTUP ---
+        window.onload = () => {
+            populateProvinsi(); // Muat semua Provinsi secara dinamis ke dropdown form
+            initMap();
+            loadUMKMData();
+            renderQuestion();
+        };
+
+        // PWA Dummy Installer
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const installBtn = document.getElementById('installAppBtn');
+            installBtn.classList.remove('hidden');
+            
+            installBtn.addEventListener('click', () => {
+                installBtn.classList.add('hidden');
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('App PWA installed');
+                    }
+                    deferredPrompt = null;
+                });
+            });
+        });
+    </script>
+</body>
+</html>
